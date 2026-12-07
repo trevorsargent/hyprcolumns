@@ -21,7 +21,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (!HyprlandAPI::addTiledAlgo(PHANDLE, "columns", &typeid(CColumnsAlgorithm), [] { return makeUnique<CColumnsAlgorithm>(); }))
         throw std::runtime_error("[hyprcolumns] could not register the columns layout");
 
-    return {"hyprcolumns", "Column layout: new windows join the focused column", "trevorsargent", "0.1.0"};
+    return {"hyprcolumns", "Column layout: new windows join the focused column", "trevorsargent", HYPRCOLUMNS_VERSION};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {}

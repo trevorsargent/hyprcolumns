@@ -211,9 +211,9 @@ hyprpm enable hyprcolumns
 
 <span class="c"># or build it yourself (needs Hyprland headers)</span>
 git clone https://github.com/trevorsargent/hyprcolumns
-cd hyprcolumns &amp;&amp; make</pre>
+cd hyprcolumns &amp;&amp; cmake -B build &amp;&amp; cmake --build build</pre>
     <pre><span class="c">-- hyprland.lua</span>
-hl.plugin.load("/path/to/hyprcolumns.so")
+hl.plugin.load("/path/to/hyprcolumns/build/hyprcolumns.so")
 hl.config({ general = { layout = "columns" } })
 
 for i = 1, 9 do
@@ -606,8 +606,8 @@ hl.bind("SUPER + SHIFT + S", hl.dsp.layout("newcol right"))</pre>
 
   // ---------- fake window contents ----------
   function term() {
-    return `<span class="p">~/Code/hyprcolumns</span> <span class="k">❯</span> make reload
-g++ -O2 -shared -fPIC … src/*.cpp -o hyprcolumns.so
+    return `<span class="p">~/Code/hyprcolumns</span> <span class="k">❯</span> cmake --build build -t reload
+[3/3] Linking CXX shared module hyprcolumns.so
 hyprctl plugin unload hyprcolumns.so
 <span class="g">ok</span>
 hyprctl plugin load hyprcolumns.so

@@ -31,26 +31,27 @@ hyprpm enable hyprcolumns
 
 ### Manually
 
-Requires the Hyprland headers (`pkg-config --cflags hyprland` must work) and a
-C++23 compiler.
+Requires the Hyprland headers (`pkg-config --cflags hyprland` must work),
+CMake 3.27 or newer, and a C++23 compiler.
 
 ```sh
 git clone https://github.com/trevorsargent/hyprcolumns
 cd hyprcolumns
-make
+cmake -B build
+cmake --build build
 ```
 
 Then load it from your config. In Lua (`hyprland.lua`):
 
 ```lua
-hl.plugin.load("/path/to/hyprcolumns/hyprcolumns.so")
+hl.plugin.load("/path/to/hyprcolumns/build/hyprcolumns.so")
 hl.config({ general = { layout = "columns" } })
 ```
 
 or in `hyprland.conf`:
 
 ```ini
-plugin = /path/to/hyprcolumns/hyprcolumns.so
+plugin = /path/to/hyprcolumns/build/hyprcolumns.so
 general {
     layout = columns
 }
@@ -126,8 +127,9 @@ cleared on logout anyway.
 ## Development
 
 ```sh
-make          # build hyprcolumns.so
-make reload   # build, then unload and reload it in the running Hyprland
+cmake -B build                    # configure once
+cmake --build build               # build build/hyprcolumns.so
+cmake --build build -t reload     # build, then unload and reload it in the running Hyprland
 ```
 
 A crash in a plugin takes the compositor down with it. To try changes safely,

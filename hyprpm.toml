@@ -5,7 +5,8 @@ authors = ["trevorsargent"]
 [hyprcolumns]
 description = "Column layout: new windows join the focused column"
 authors = ["trevorsargent"]
-output = "hyprcolumns.so"
+output = "build/hyprcolumns.so"
 build = [
-    "make",
+    "cmake -B build -DCMAKE_BUILD_TYPE=Release",
+    "cmake --build build",
 ]

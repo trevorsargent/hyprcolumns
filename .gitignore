@@ -1,2 +1,2 @@
-hyprcolumns.so
-compile_flags.txt
+build/
+compile_commands.json
