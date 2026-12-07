@@ -130,12 +130,9 @@
   /* ---------- sections ---------- */
   section { padding: 56px 0 8px; }
   h2 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 18px; }
-  /* the feature cards are tiled like the layout itself: three columns, two windows each */
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .tiles .col { display: flex; flex-direction: column; gap: 8px; }
-  .tiles .col:nth-child(1) .card:first-child { flex: 1.35; }
-  .tiles .col:nth-child(2) .card:last-child  { flex: 1.35; }
-  .tiles .col:nth-child(3) .card:first-child { flex: 1.2; }
+  /* window-styled cards on a plain grid, so rows line up for scanning */
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto auto; grid-auto-flow: column; gap: 8px; }
+  .tiles .col { display: contents; }
   .card {
     flex: 1; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden;
     background: rgba(17,19,26,.96); border: 1px solid rgba(255,255,255,.06);
@@ -148,7 +145,7 @@
   .card h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -.01em; }
   .card p { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.6; }
   .card code { font: 12.5px var(--mono); color: var(--accent); }
-  @media (max-width: 860px) { .tiles { grid-template-columns: 1fr; } .tiles .card { flex: none !important; } }
+  @media (max-width: 860px) { .tiles { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; } }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
   td:first-child { white-space: nowrap; width: 1%; }
