@@ -130,10 +130,25 @@
   /* ---------- sections ---------- */
   section { padding: 56px 0 8px; }
   h2 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 18px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-  .card h3 { margin: 0 0 6px; font-size: 15px; }
-  .card p { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.55; }
+  /* the feature cards are tiled like the layout itself: three columns, two windows each */
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tiles .col { display: flex; flex-direction: column; gap: 8px; }
+  .tiles .col:nth-child(1) .card:first-child { flex: 1.35; }
+  .tiles .col:nth-child(2) .card:last-child  { flex: 1.35; }
+  .tiles .col:nth-child(3) .card:first-child { flex: 1.2; }
+  .card {
+    flex: 1; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden;
+    background: rgba(17,19,26,.96); border: 1px solid rgba(255,255,255,.06);
+    transition: border-color .2s, transform .2s;
+  }
+  .card:hover { border-color: rgba(255,255,255,.4); }
+  .card .titlebar { cursor: default; flex: none; }
+  .card .titlebar .dot { background: var(--c); }
+  .card .content { padding: 16px 18px 18px; }
+  .card h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -.01em; }
+  .card p { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.6; }
+  .card code { font: 12.5px var(--mono); color: var(--accent); }
+  @media (max-width: 860px) { .tiles { grid-template-columns: 1fr; } .tiles .card { flex: none !important; } }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
   td:first-child { white-space: nowrap; width: 1%; }
@@ -193,13 +208,19 @@
 
   <section>
     <h2>What it does</h2>
-    <div class="grid">
-      <div class="card"><h3>Focus-driven placement</h3><p>New windows open in the focused window's column, directly beneath it. No master, no stack, no spiral.</p></div>
-      <div class="card"><h3>Columns on demand</h3><p>Columns exist only while they hold windows. Make one with <code>newcol</code> or by sending a window one past the last.</p></div>
-      <div class="card"><h3>Proportional resizing</h3><p>Grow a window and every window on that side shrinks in proportion, so their relative sizes hold. Columns too.</p></div>
-      <div class="card"><h3>Drag and drop</h3><p>Drop a window into any column at any height, or onto the screen's outer edge for a fresh column there.</p></div>
-      <div class="card"><h3>Survives reloads</h3><p>The layout is saved per workspace, so rebuilding and reloading the plugin puts every window back where it was.</p></div>
-      <div class="card"><h3>Per-workspace</h3><p>It's a regular Hyprland layout: use it everywhere, or only on the workspaces you choose with workspace rules.</p></div>
+    <div class="tiles">
+      <div class="col">
+        <div class="card" style="--c:#8be9fd"><div class="titlebar"><span class="dot"></span>placement</div><div class="content"><h3>Focus-driven placement</h3><p>New windows open in the focused window&#39;s column, directly beneath it. No master, no stack, no spiral: windows go where you&#39;re already working.</p></div></div>
+        <div class="card" style="--c:#bd93f9"><div class="titlebar"><span class="dot"></span>newcol</div><div class="content"><h3>Columns on demand</h3><p>Columns exist only while they hold windows. Make one with <code>newcol</code>, or send a window one past the last with <code>movetocol N</code>.</p></div></div>
+      </div>
+      <div class="col">
+        <div class="card" style="--c:#50fa7b"><div class="titlebar"><span class="dot"></span>resize</div><div class="content"><h3>Proportional resizing</h3><p>Grow a window and every window on that side shrinks in proportion. Columns too.</p></div></div>
+        <div class="card" style="--c:#ff79c6"><div class="titlebar"><span class="dot"></span>drag</div><div class="content"><h3>Drag and drop</h3><p>Drop a window into any column at any height, or onto the screen&#39;s outer edge to give it a fresh column there.</p></div></div>
+      </div>
+      <div class="col">
+        <div class="card" style="--c:#f1fa8c"><div class="titlebar"><span class="dot"></span>persist</div><div class="content"><h3>Survives reloads</h3><p>The layout is saved per workspace, so rebuilding and reloading the plugin puts every window back where it was, at the size you left it.</p></div></div>
+        <div class="card" style="--c:#ffb86c"><div class="titlebar"><span class="dot"></span>layout</div><div class="content"><h3>Per-workspace</h3><p>It&#39;s a regular Hyprland layout. Use it everywhere, or only where workspace rules say.</p></div></div>
+      </div>
     </div>
   </section>
 
