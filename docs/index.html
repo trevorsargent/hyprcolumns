@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hyprcolumns — a column layout for Hyprland</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect x=%271%27 y=%272%27 width=%276%27 height=%2712%27 rx=%271.5%27 fill=%27%238be9fd%27/%3E%3Crect x=%279%27 y=%272%27 width=%276%27 height=%275%27 rx=%271.5%27 fill=%27%23bd93f9%27/%3E%3Crect x=%279%27 y=%279%27 width=%276%27 height=%275%27 rx=%271.5%27 fill=%27%23bd93f9%27/%3E%3C/svg%3E">
+<meta name="description" content="A column layout plugin for Hyprland: new windows join the focused column, send windows to column N, resize proportionally, drag and drop.">
+<style>
+  :root {
+    --bg: #07080b;
+    --panel: #0e1016;
+    --line: #1d212c;
+    --text: #e6e8ee;
+    --dim: #8a90a0;
+    --accent: #8be9fd;
+    --accent2: #bd93f9;
+    --gap: 6px;
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body {
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(139,233,253,.10), transparent 60%),
+      radial-gradient(900px 600px at 95% 0%, rgba(189,147,249,.10), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+  header { padding: 64px 0 28px; }
+  .tag { font-family: var(--mono); font-size: 13px; color: var(--dim); letter-spacing: .04em; }
+  h1 {
+    font-size: clamp(40px, 7vw, 76px); line-height: 1; margin: 14px 0 18px; letter-spacing: -.035em;
+    background: linear-gradient(90deg, #fff 0%, var(--accent) 55%, var(--accent2) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { font-size: 19px; color: #c3c7d3; max-width: 640px; line-height: 1.55; margin: 0; }
+  .cta { display: flex; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
+  .btn {
+    font: 600 14px var(--sans); padding: 11px 18px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); cursor: pointer; display: inline-flex; gap: 8px; align-items: center;
+  }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #0b0c10; border: 0; }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
+
+  /* ---------- the fake monitor ---------- */
+  .stage { margin: 30px 0 10px; }
+  .monitor {
+    position: relative; aspect-ratio: 16 / 9; width: 100%;
+    border-radius: 14px; border: 1px solid var(--line);
+    background: #000; overflow: hidden;
+    box-shadow: 0 40px 120px -40px rgba(139,233,253,.25), 0 0 0 1px rgba(255,255,255,.02) inset;
+    user-select: none; touch-action: none;
+  }
+  .bar {
+    position: absolute; inset: 0 0 auto 0; height: 28px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; font: 12px var(--mono); color: var(--dim); border-bottom: 1px solid #111;
+    background: rgba(10,11,15,.9); z-index: 5;
+  }
+  .bar .ws span { display: inline-block; width: 18px; text-align: center; border-radius: 4px; }
+  .bar .ws span.on { background: #1b1f29; color: var(--text); }
+  .area { position: absolute; inset: 28px 0 0 0; }
+
+  .win {
+    position: absolute; border-radius: 8px; overflow: hidden;
+    background: rgba(17,19,26,.96); border: 1px solid rgba(255,255,255,.06);
+    transition: left .28s cubic-bezier(.2,.8,.2,1), top .28s cubic-bezier(.2,.8,.2,1),
+                width .28s cubic-bezier(.2,.8,.2,1), height .28s cubic-bezier(.2,.8,.2,1),
+                border-color .2s, opacity .2s, transform .2s;
+  }
+  .win.nowarp { transition: border-color .2s, opacity .2s; }
+  .win.focus { border-color: rgba(255,255,255,.45); box-shadow: 0 0 0 1px rgba(139,233,253,.25); }
+  .win.enter { opacity: 0; transform: scale(.96); }
+  .win.dragging { opacity: .35; }
+  .titlebar {
+    height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 9px;
+    font: 11px var(--mono); color: var(--dim); background: rgba(255,255,255,.025); cursor: grab;
+    border-bottom: 1px solid rgba(255,255,255,.04); white-space: nowrap; overflow: hidden;
+  }
+  .titlebar .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .body { padding: 8px 10px; font: 11px/1.55 var(--mono); color: #9aa1b2; white-space: pre; overflow: hidden; height: calc(100% - 24px); }
+  .body .p { color: var(--accent); }
+  .body .k { color: var(--accent2); }
+  .body .g { color: #50fa7b; }
+
+  .handle { position: absolute; z-index: 4; }
+  .handle.v { width: 12px; margin-left: -6px; cursor: col-resize; }
+  .handle.h { height: 12px; margin-top: -6px; cursor: row-resize; }
+  .handle:hover::after, .handle.active::after {
+    content: ""; position: absolute; background: var(--accent); opacity: .7; border-radius: 2px;
+  }
+  .handle.v:hover::after, .handle.v.active::after { left: 5px; width: 2px; top: 10%; bottom: 10%; }
+  .handle.h:hover::after, .handle.h.active::after { top: 5px; height: 2px; left: 10%; right: 10%; }
+
+  .ghost {
+    position: absolute; z-index: 6; pointer-events: none; border-radius: 8px;
+    border: 1px dashed var(--accent); background: rgba(139,233,253,.08);
+    transition: left .15s, top .15s, width .15s, height .15s;
+  }
+  .edgezone { position: absolute; top: 0; bottom: 0; width: 5%; z-index: 3; pointer-events: none;
+    background: linear-gradient(90deg, rgba(189,147,249,.18), transparent); opacity: 0; transition: opacity .2s; }
+  .edgezone.right { right: 0; transform: scaleX(-1); }
+  .edgezone.show { opacity: 1; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(10px);
+    font: 12px var(--mono); padding: 7px 12px; border-radius: 8px; z-index: 8;
+    background: rgba(12,13,18,.92); border: 1px solid var(--line); color: var(--text);
+    opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast b { color: var(--accent); font-weight: 600; }
+
+  .controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .hint { color: var(--dim); font-size: 13px; }
+  .hint kbd { font: 11px var(--mono); }
+  .controls .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .controls .btn { padding: 8px 12px; font-size: 13px; }
+
+  kbd {
+    font: 12px var(--mono); padding: 2px 6px; border-radius: 5px; border: 1px solid #2a2f3c;
+    border-bottom-width: 2px; background: #11131a; color: var(--text); white-space: nowrap;
+  }
+
+  /* ---------- sections ---------- */
+  section { padding: 56px 0 8px; }
+  h2 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  .card p { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.55; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { white-space: nowrap; width: 1%; }
+  td:last-child { color: #c3c7d3; }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+    overflow-x: auto; font: 13px/1.6 var(--mono); color: #c9cede; margin: 0 0 14px;
+  }
+  pre .c { color: #5c6375; }
+  footer { padding: 56px 0 48px; color: var(--dim); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 700px) { .body { font-size: 9px; } .titlebar { font-size: 9px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tag">hyprland plugin · layout · v0.1.0</div>
+    <h1>hyprcolumns</h1>
+    <p class="lede">A column layout for Hyprland. New windows join the column you're in. Send any window to column&nbsp;N with one key, give it a column of its own, and resize everything proportionally.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/trevorsargent/hyprcolumns">View on GitHub</a>
+      <a class="btn" href="#install">Install</a>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="monitor" id="monitor" tabindex="0" aria-label="Interactive demo of the columns layout">
+      <div class="bar"><div class="ws"><span class="on">1</span><span>2</span><span>3</span></div><div>layout: columns</div><div id="clock">12:00</div></div>
+      <div class="area" id="area">
+        <div class="edgezone left" id="edgeL"></div>
+        <div class="edgezone right" id="edgeR"></div>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+    <div class="controls">
+      <div class="hint" id="hint">Click the screen, then try the keys below. Drag title bars to move windows, borders to resize.</div>
+      <div class="row">
+        <button class="btn" id="tour">▶ Replay tour</button>
+        <button class="btn" id="reset">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Keys in the demo</h2>
+    <table>
+      <tr><td><kbd>Enter</kbd></td><td>Open a window. It joins the focused window's column, right below it.</td></tr>
+      <tr><td><kbd>1</kbd>…<kbd>9</kbd></td><td><code>movetocol N</code> — move the focused window into column N. One past the last makes a new column.</td></tr>
+      <tr><td><kbd>A</kbd> <kbd>S</kbd></td><td><code>movewindow l/r</code> — into the neighboring column. At the edge, a shared window gets its own column.</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>A</kbd> <kbd>Shift</kbd>+<kbd>S</kbd></td><td><code>newcol left/right</code> — solo the window into a new column beside its own.</td></tr>
+      <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td><code>movewindow u/d</code> — reorder within the column. Sizes stay put.</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move focus between columns.</td></tr>
+      <tr><td><kbd>[</kbd> <kbd>]</kbd> <kbd>-</kbd> <kbd>=</kbd></td><td><code>resizeactive</code> — narrower/wider, shorter/taller. Space comes from every neighbor on that side, proportionally.</td></tr>
+      <tr><td><kbd>Q</kbd></td><td>Close the focused window. An emptied column disappears.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>What it does</h2>
+    <div class="grid">
+      <div class="card"><h3>Focus-driven placement</h3><p>New windows open in the focused window's column, directly beneath it. No master, no stack, no spiral.</p></div>
+      <div class="card"><h3>Columns on demand</h3><p>Columns exist only while they hold windows. Make one with <code>newcol</code> or by sending a window one past the last.</p></div>
+      <div class="card"><h3>Proportional resizing</h3><p>Grow a window and every window on that side shrinks in proportion, so their relative sizes hold. Columns too.</p></div>
+      <div class="card"><h3>Drag and drop</h3><p>Drop a window into any column at any height, or onto the screen's outer edge for a fresh column there.</p></div>
+      <div class="card"><h3>Survives reloads</h3><p>The layout is saved per workspace, so rebuilding and reloading the plugin puts every window back where it was.</p></div>
+      <div class="card"><h3>Per-workspace</h3><p>It's a regular Hyprland layout: use it everywhere, or only on the workspaces you choose with workspace rules.</p></div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <pre><span class="c"># with hyprpm</span>
+hyprpm add https://github.com/trevorsargent/hyprcolumns
+hyprpm enable hyprcolumns
+
+<span class="c"># or build it yourself (needs Hyprland headers)</span>
+git clone https://github.com/trevorsargent/hyprcolumns
+cd hyprcolumns &amp;&amp; make</pre>
+    <pre><span class="c">-- hyprland.lua</span>
+hl.plugin.load("/path/to/hyprcolumns.so")
+hl.config({ general = { layout = "columns" } })
+
+for i = 1, 9 do
+    hl.bind("SUPER + " .. i, hl.dsp.layout("movetocol " .. i))
+end
+hl.bind("SUPER + SHIFT + A", hl.dsp.layout("newcol left"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.layout("newcol right"))</pre>
+    <p class="hint">Built against Hyprland 0.57.2. Plugins compile against Hyprland's headers, so rebuild after each update. Full docs in the <a href="https://github.com/trevorsargent/hyprcolumns#readme">README</a>.</p>
+  </section>
+
+  <footer>
+    <div>hyprcolumns · BSD-3-Clause</div>
+    <div><a href="https://github.com/trevorsargent/hyprcolumns">github.com/trevorsargent/hyprcolumns</a></div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  // ---------- model: a JS port of the plugin's layout rules ----------
+  const MIN = 0.07;            // smallest share of the screen, as a fraction
+  const EDGE = 0.05;           // outer strips where a drop makes a new column
+  let cols = [];               // [{ w, cells: [{ id, h }] }]
+  let focus = null;
+  let nextId = 1;
+
+  const APPS = [
+    { name: "alacritty", color: "#8be9fd", body: () => term() },
+    { name: "zed — main.rs", color: "#bd93f9", body: () => code() },
+    { name: "firefox — docs", color: "#ff79c6", body: () => web() },
+    { name: "btop", color: "#50fa7b", body: () => top() },
+    { name: "spotify", color: "#1ed760", body: () => music() },
+    { name: "nvim — notes.md", color: "#f1fa8c", body: () => notes() },
+  ];
+  const meta = {};
+
+  const sum = (xs, k) => xs.reduce((a, x) => a + x[k], 0);
+  const locate = id => {
+    for (let c = 0; c < cols.length; c++)
+      for (let r = 0; r < cols[c].cells.length; r++)
+        if (cols[c].cells[r].id === id) return { c, r };
+    return null;
+  };
+  const avg = (xs, k) => xs.length ? sum(xs, k) / xs.length : 1;
+  const newColumn = (at, id) => cols.splice(at, 0, { w: avg(cols, "w"), cells: [{ id, h: 1 }] });
+  const addCell = (col, id, at) => col.cells.splice(at, 0, { id, h: avg(col.cells, "h") });
+  const detach = ({ c, r }) => {
+    cols[c].cells.splice(r, 1);
+    if (!cols[c].cells.length) cols.splice(c, 1);
+  };
+
+  function open() {
+    const id = nextId++;
+    meta[id] = APPS[(id - 1) % APPS.length];
+    const at = locate(focus);
+    if (at) addCell(cols[at.c], id, at.r + 1);
+    else if (!cols.length) newColumn(0, id);
+    else addCell(cols[cols.length - 1], id, cols[cols.length - 1].cells.length);
+    focus = id;
+    render(id);
+    return id;
+  }
+
+  function close() {
+    const at = locate(focus);
+    if (!at) return;
+    const el = els[focus];
+    detach(at);
+    if (el) { el.classList.add("enter"); setTimeout(() => el.remove(), 200); delete els[focus]; }
+    // focus the nearest survivor
+    const c = Math.min(at.c, cols.length - 1);
+    focus = c >= 0 ? cols[c].cells[Math.min(at.r, cols[c].cells.length - 1)].id : null;
+    render();
+  }
+
+  function moveToCol(n) {
+    const at = locate(focus);
+    if (!at || at.c === n) return;
+    const solo = cols[at.c].cells.length === 1;
+    if (solo && n >= cols.length && at.c === cols.length - 1) return;
+    detach(at);
+    if (solo && at.c < n) n--;
+    if (n >= cols.length) newColumn(cols.length, focus);
+    else addCell(cols[n], focus, cols[n].cells.length);
+    render();
+  }
+
+  function newcol(side) {
+    const at = locate(focus);
+    if (!at || cols[at.c].cells.length === 1) return false;
+    detach(at);
+    newColumn(side === "left" ? at.c : at.c + 1, focus);
+    render();
+    return true;
+  }
+
+  function moveDir(dir) {
+    const at = locate(focus);
+    if (!at) return;
+    if (dir === "up" || dir === "down") {
+      const cells = cols[at.c].cells, j = dir === "up" ? at.r - 1 : at.r + 1;
+      if (j < 0 || j >= cells.length) return;
+      [cells[at.r].id, cells[j].id] = [cells[j].id, cells[at.r].id];
+      return render();
+    }
+    const left = dir === "left";
+    const edge = left ? at.c === 0 : at.c === cols.length - 1;
+    if (!edge) return moveToCol(left ? at.c - 1 : at.c + 1);
+    // at the edge, a window sharing its column gets a new column there
+    if (cols[at.c].cells.length > 1) {
+      detach(at);
+      newColumn(left ? 0 : cols.length, focus);
+      render();
+    }
+  }
+
+  // grow item i by `grow` (fraction of the screen), taking from every item on one side
+  function resizeAgainstSide(items, key, i, grow, before) {
+    const total = sum(items, key), px = it => it[key] / total;
+    const from = before ? 0 : i + 1, to = before ? i : items.length;
+    if (from === to) return;
+    let spare = 0, sizes = 0;
+    for (let j = from; j < to; j++) { spare += Math.max(0, px(items[j]) - MIN); sizes += px(items[j]); }
+    grow = Math.max(Math.min(0, MIN - px(items[i])), Math.min(grow, spare));
+    if (!grow) return;
+    for (let j = from; j < to; j++) {
+      const share = grow > 0 ? Math.max(0, px(items[j]) - MIN) / spare : px(items[j]) / sizes;
+      items[j][key] -= grow * share * total;
+    }
+    items[i][key] += grow * total;
+  }
+  const resizeKeyboard = (items, key, i, grow) => resizeAgainstSide(items, key, i, grow, i === items.length - 1);
+
+  // ---------- view ----------
+  const area = document.getElementById("area");
+  const els = {};
+  const handles = [];
+  let geom = {};                // id -> {x, y, w, h} in fractions
+
+  function layout() {
+    geom = {};
+    const W = sum(cols, "w");
+    let x = 0;
+    for (const col of cols) {
+      const w = col.w / W, H = sum(col.cells, "h");
+      let y = 0;
+      for (const cell of col.cells) {
+        const h = cell.h / H;
+        geom[cell.id] = { x, y, w, h };
+        y += h;
+      }
+      x += w;
+    }
+  }
+
+  function render(enteringId) {
+    layout();
+    const g = 3;  // half gap in px
+    for (const [id, r] of Object.entries(geom)) {
+      let el = els[id];
+      if (!el) {
+        el = els[id] = document.createElement("div");
+        el.className = "win" + (enteringId == id ? " enter" : "");
+        const app = meta[id];
+        el.innerHTML = `<div class="titlebar"><span class="dot" style="background:${app.color}"></span>${app.name}</div><div class="body">${app.body()}</div>`;
+        el.addEventListener("mousedown", e => { focus = +id; render(); if (e.target.closest(".titlebar")) startDrag(e, +id); });
+        area.appendChild(el);
+        if (enteringId == id) requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter")));
+      }
+      el.style.left = `calc(${r.x * 100}% + ${g}px)`;
+      el.style.top = `calc(${r.y * 100}% + ${g}px)`;
+      el.style.width = `calc(${r.w * 100}% - ${2 * g}px)`;
+      el.style.height = `calc(${r.h * 100}% - ${2 * g}px)`;
+      el.classList.toggle("focus", +id === focus);
+    }
+    renderHandles();
+  }
+
+  function renderHandles() {
+    handles.splice(0).forEach(h => h.remove());
+    const W = sum(cols, "w");
+    let x = 0;
+    cols.forEach((col, c) => {
+      const w = col.w / W;
+      if (c < cols.length - 1) addHandle("v", { left: (x + w) * 100 + "%", top: 0, height: "100%" }, (dx) => resizeAgainstSide(cols, "w", c, dx, false));
+      const H = sum(col.cells, "h");
+      let y = 0;
+      col.cells.forEach((cell, r) => {
+        const h = cell.h / H;
+        if (r < col.cells.length - 1)
+          addHandle("h", { top: (y + h) * 100 + "%", left: x * 100 + "%", width: w * 100 + "%" }, (_, dy) => resizeAgainstSide(col.cells, "h", r, dy, false));
+        y += h;
+      });
+      x += w;
+    });
+  }
+
+  function addHandle(kind, style, onDelta) {
+    const h = document.createElement("div");
+    h.className = "handle " + kind;
+    Object.assign(h.style, style);
+    h.addEventListener("mousedown", e => {
+      e.preventDefault(); e.stopPropagation(); stopTour();
+      const rect = area.getBoundingClientRect();
+      let lx = e.clientX, ly = e.clientY;
+      h.classList.add("active");
+      Object.values(els).forEach(el => el.classList.add("nowarp"));
+      const move = ev => {
+        onDelta((ev.clientX - lx) / rect.width, (ev.clientY - ly) / rect.height);
+        lx = ev.clientX; ly = ev.clientY;
+        layout(); render();
+      };
+      const up = () => {
+        window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+        Object.values(els).forEach(el => el.classList.remove("nowarp"));
+        toast("<b>resize</b> — proportional, every neighbor on that side");
+      };
+      window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+    });
+    area.appendChild(h);
+    handles.push(h);
+  }
+
+  // drag and drop, mirroring the plugin's placeAt()
+  const edgeL = document.getElementById("edgeL"), edgeR = document.getElementById("edgeR");
+  function dropTarget(px, py) {
+    if (px < EDGE) return { newCol: 0 };
+    if (px > 1 - EDGE) return { newCol: cols.length };
+    const W = sum(cols, "w");
+    let c = 0, x = 0;
+    for (; c < cols.length - 1; c++) { x += cols[c].w / W; if (px < x) break; }
+    const cells = cols[c].cells, H = sum(cells, "h");
+    let r = 0, y = 0;
+    for (; r < cells.length; r++) { const h = cells[r].h / H; if (py < y + h / 2) break; y += h; }
+    return { c, r };
+  }
+
+  function startDrag(e, id) {
+    e.preventDefault(); stopTour();
+    const rect = area.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    let started = false, ghost = null, target = null;
+    const move = ev => {
+      if (!started && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      if (!started) {
+        started = true;
+        els[id].classList.add("dragging");
+        ghost = document.createElement("div"); ghost.className = "ghost"; area.appendChild(ghost);
+      }
+      const px = (ev.clientX - rect.left) / rect.width, py = (ev.clientY - rect.top) / rect.height;
+      target = dropTarget(px, py);
+      edgeL.classList.toggle("show", target.newCol === 0);
+      edgeR.classList.toggle("show", target.newCol === cols.length && target.newCol !== 0);
+      // preview: simulate the drop on a copy of the model
+      const saved = JSON.parse(JSON.stringify(cols));
+      applyDrop(id, target);
+      layout();
+      const r = geom[id];
+      cols = saved; layout();
+      Object.assign(ghost.style, { left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%" });
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+      edgeL.classList.remove("show"); edgeR.classList.remove("show");
+      if (!started) return;
+      ghost.remove(); els[id].classList.remove("dragging");
+      if (target) { applyDrop(id, target); render(); toast(target.newCol !== undefined ? "<b>drop on the edge</b> — new column" : "<b>drop</b> — into the column under the cursor"); }
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  }
+
+  function applyDrop(id, t) {
+    const at = locate(id);
+    // the dragged window leaves the layout first, as it does in Hyprland
+    const colsBefore = cols.length;
+    detach(at);
+    const removedCol = cols.length < colsBefore;
+    if (t.newCol !== undefined) {
+      let n = t.newCol;
+      if (removedCol && at.c < n) n--;
+      return newColumn(Math.min(n, cols.length), id);
+    }
+    let { c, r } = t;
+    if (removedCol && at.c < c) c--;
+    else if (removedCol && at.c === c) return newColumn(c, id);  // dropped back onto its own lone column
+    if (!removedCol && at.c === c && at.r < r) r--;
+    addCell(cols[c], id, Math.min(r, cols[c].cells.length));
+  }
+
+  // ---------- toasts, keys, tour ----------
+  const toastEl = document.getElementById("toast");
+  let toastTimer;
+  function toast(html) {
+    toastEl.innerHTML = html; toastEl.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1600);
+  }
+
+  function focusDir(dir) {
+    const at = locate(focus);
+    if (!at) return;
+    const c = at.c + (dir === "left" ? -1 : 1);
+    if (c < 0 || c >= cols.length) return;
+    const r = geom[focus], mid = r.y + r.h / 2;
+    let best = cols[c].cells[0].id;
+    for (const cell of cols[c].cells) { const g = geom[cell.id]; if (mid >= g.y && mid <= g.y + g.h) best = cell.id; }
+    focus = best; render();
+  }
+
+  const actions = {
+    open:     () => { open(); toast("<b>open</b> — joins the focused column"); },
+    close:    () => { close(); toast("<b>close</b>"); },
+    col:   n => { moveToCol(n - 1); toast(`<b>movetocol ${n}</b>`); },
+    left:     () => { moveDir("left"); toast("<b>movewindow l</b>"); },
+    right:    () => { moveDir("right"); toast("<b>movewindow r</b>"); },
+    soloL:    () => { newcol("left"); toast("<b>newcol left</b>"); },
+    soloR:    () => { newcol("right"); toast("<b>newcol right</b>"); },
+    up:       () => { moveDir("up"); toast("<b>movewindow u</b>"); },
+    down:     () => { moveDir("down"); toast("<b>movewindow d</b>"); },
+    grow:  (k, d) => {
+      const at = locate(focus); if (!at) return;
+      if (k === "w") resizeKeyboard(cols, "w", at.c, d); else resizeKeyboard(cols[at.c].cells, "h", at.r, d);
+      render(); toast(`<b>resizeactive</b> ${k === "w" ? (d > 0 ? "wider" : "narrower") : (d > 0 ? "taller" : "shorter")}`);
+    },
+  };
+
+  const monitor = document.getElementById("monitor");
+  let active = false;
+  monitor.addEventListener("mousedown", () => { active = true; stopTour(); monitor.focus(); });
+  document.addEventListener("mousedown", e => { if (!monitor.contains(e.target)) active = false; });
+  document.addEventListener("keydown", e => {
+    if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    let handled = true;
+    if (k === "Enter") actions.open();
+    else if (k === "q" || k === "Q") actions.close();
+    else if (/^[1-9]$/.test(k)) actions.col(+k);
+    else if (k === "A") actions.soloL();
+    else if (k === "S") actions.soloR();
+    else if (k === "a") actions.left();
+    else if (k === "s") actions.right();
+    else if (k === "ArrowUp") actions.up();
+    else if (k === "ArrowDown") actions.down();
+    else if (k === "ArrowLeft") focusDir("left");
+    else if (k === "ArrowRight") focusDir("right");
+    else if (k === "[") actions.grow("w", -0.04);
+    else if (k === "]") actions.grow("w", 0.04);
+    else if (k === "-") actions.grow("h", -0.04);
+    else if (k === "=" || k === "+") actions.grow("h", 0.04);
+    else handled = false;
+    if (handled) { e.preventDefault(); stopTour(); }
+  });
+
+  function reset() {
+    Object.values(els).forEach(el => el.remove());
+    for (const k in els) delete els[k];
+    cols = []; focus = null; nextId = 1;
+    open(); open(); newcol("right"); open();
+    focus = cols[0].cells[0].id; render();
+  }
+
+  // an automatic walkthrough until the visitor takes over
+  let tourTimers = [];
+  const hint = document.getElementById("hint");
+  function stopTour() { tourTimers.forEach(clearTimeout); tourTimers = []; }
+  function tour() {
+    stopTour();
+    Object.values(els).forEach(el => el.remove());
+    for (const k in els) delete els[k];
+    cols = []; focus = null; nextId = 1; render();
+    const steps = [
+      [600,  () => actions.open()],
+      [1300, () => actions.open()],
+      [1300, () => actions.open()],
+      [1500, () => actions.soloR()],
+      [1500, () => actions.open()],
+      [1400, () => actions.col(1)],
+      [1500, () => actions.col(3)],
+      [1500, () => actions.grow("w", 0.12)],
+      [1300, () => actions.grow("h", 0.10)],
+      [1500, () => actions.left()],
+      [1500, () => actions.soloL()],
+      [1500, () => actions.up()],
+      [1500, () => actions.close()],
+      [1400, () => { hint.textContent = "Your turn: click the screen and press Enter, 1–9, A/S, Shift+A/S, or drag title bars."; }],
+    ];
+    let t = 0;
+    for (const [d, f] of steps) { t += d; tourTimers.push(setTimeout(f, t)); }
+  }
+  document.getElementById("tour").onclick = tour;
+  document.getElementById("reset").onclick = () => { stopTour(); reset(); toast("<b>reset</b>"); };
+
+  // ---------- fake window contents ----------
+  function term() {
+    return `<span class="p">~/Code/hyprcolumns</span> <span class="k">❯</span> make reload
+g++ -O2 -shared -fPIC … src/*.cpp -o hyprcolumns.so
+hyprctl plugin unload hyprcolumns.so
+<span class="g">ok</span>
+hyprctl plugin load hyprcolumns.so
+<span class="g">ok</span>
+<span class="p">~/Code/hyprcolumns</span> <span class="k">❯</span> ▌`;
+  }
+  function code() {
+    return `<span class="k">fn</span> main() {
+    <span class="k">let</span> cols = layout::columns();
+    <span class="k">for</span> col <span class="k">in</span> cols.iter() {
+        col.split_evenly();
+    }
+    <span class="p">println!</span>(<span class="g">"tiled {} columns"</span>, cols.len());
+}`;
+  }
+  function web() {
+    return `<span class="p">wiki.hypr.land</span> / Configuring / Layouts
+
+<span class="k">Columns</span>
+  Windows live in columns that fill the
+  screen. New windows join the focused
+  column. See <span class="g">layoutmsg</span> for commands.`;
+  }
+  function top() {
+    return `CPU  <span class="g">▇▇▇▅▃▂▂▃▅▆▇▅▃▂</span>  23%
+MEM  <span class="p">██████░░░░░░░░</span>  6.1G
+NET  ↓ 1.2M  ↑ 84K
+
+  PID  NAME          CPU
+ 2021  Hyprland      3.1
+ 8812  alacritty     0.4`;
+  }
+  function music() {
+    return `<span class="k">♪</span> Now playing
+  <span class="p">Columns</span> — The Tilers
+  ━━━━━━━━━━●──────  2:14 / 3:51
+
+  ⏮   ⏯   ⏭`;
+  }
+  function notes() {
+    return `<span class="k">#</span> todo
+- [x] new windows join focused column
+- [x] movetocol N
+- [x] proportional resize
+- [ ] touch grass`;
+  }
+
+  // clock in the bar
+  const clock = document.getElementById("clock");
+  const tick = () => { const d = new Date(); clock.textContent = d.toTimeString().slice(0, 5); };
+  tick(); setInterval(tick, 10000);
+
+  // start the tour when the demo scrolls into view
+  let toured = false;
+  new IntersectionObserver(es => { if (es[0].isIntersecting && !toured) { toured = true; tour(); } }, { threshold: .2 }).observe(monitor);
+  reset();
+})();
+</script>
+</body>
+</html>

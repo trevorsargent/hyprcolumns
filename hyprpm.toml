@@ -1,0 +1,11 @@
+[repository]
+name = "hyprcolumns"
+authors = ["trevorsargent"]
+
+[hyprcolumns]
+description = "Column layout: new windows join the focused column"
+authors = ["trevorsargent"]
+output = "hyprcolumns.so"
+build = [
+    "make",
+]
