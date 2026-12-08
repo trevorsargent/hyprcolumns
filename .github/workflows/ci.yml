@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # catch breakage from new Hyprland releases even when nothing is pushed
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install Hyprland headers and build tools
+        run: pacman -Syu --noconfirm --needed base-devel cmake ninja git github-cli hyprland pixman libdrm
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ignition-is-go/cargo-flux@v0.13.0
+        with:
+          task: build
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    permissions:
+      contents: write
+    steps:
+      - name: Install Hyprland headers and build tools
+        run: pacman -Syu --noconfirm --needed base-devel cmake ninja git github-cli hyprland pixman libdrm
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Configure git
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+      - uses: ignition-is-go/cargo-flux@v0.13.0
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cargo-flux version)
+          if [ -z "$version" ]; then
+            echo "No release-worthy commits since the last tag; skipping release"
+            exit 0
+          fi
+          cargo-flux run release

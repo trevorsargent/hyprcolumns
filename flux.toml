@@ -1,0 +1,14 @@
+[channels]
+main = "production"
+
+[tasks.build]
+autoapply = "all"
+cmake = "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build"
+
+# Stamps project(VERSION) in CMakeLists.txt, commits, tags and publishes a
+# GitHub release. `cargo-flux version` is empty when no feat/fix/breaking
+# commit landed since the last tag, and CI skips the release then.
+[tasks.release]
+autoapply = "all"
+depends_on = ["build"]
+cmake = "VERSION=$(cargo-flux version) && cargo-flux stamp \"$VERSION\" && git add CMakeLists.txt && (git diff --cached --quiet || git commit -m \"chore(release): $VERSION\") && git tag \"v$VERSION\" -m \"Release $VERSION\" && git push origin HEAD \"v$VERSION\" && gh release create \"v$VERSION\" --verify-tag --title \"v$VERSION\" --generate-notes"
